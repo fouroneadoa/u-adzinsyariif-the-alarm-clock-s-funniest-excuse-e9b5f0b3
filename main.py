@@ -33,12 +33,23 @@ MAX_CHARS = 100
 
 
 def validate(text):
-    """The gate: UTF-8 text, exactly 1 line, 1 to 100 characters."""
+    """The gate: pure-ASCII text, no control characters, exactly 1 line,
+    1 to 100 characters. The entry is plain ASCII by design, so any
+    non-ASCII byte or control character means the line was corrupted
+    in transit and must never be written out."""
     if not isinstance(text, str):
         return False
     if not text.strip():
         return False
     if "\n" in text or "\r" in text:
+        return False
+    # Pure ASCII: every code point must be < 128 (rejects any
+    # non-ASCII / mojibake character before it can reach entry.txt).
+    if any(ord(ch) >= 128 for ch in text):
+        return False
+    # No control characters: C0 controls (U+0000-U+001F) and DEL
+    # (U+007F) are never valid inside a one-line excuse.
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in text):
         return False
     if len(text) < 1 or len(text) > MAX_CHARS:
         return False
@@ -51,7 +62,7 @@ def main():
         print("neither MAKEFUN_OUTPUT_DIR nor OUT_DIR is set", file=sys.stderr)
         return 1
     if not validate(LINE):
-        print("line fails the 1-line / 1-100 char gate", file=sys.stderr)
+        print("line fails the ASCII / no-control-char / 1-line / 1-100 char gate", file=sys.stderr)
         return 1
     os.makedirs(out_dir, exist_ok=True)
     with open(os.path.join(out_dir, "entry.txt"), "w", encoding="utf-8") as f:
